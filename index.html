@@ -55,6 +55,8 @@ button.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-
 button.btn.solid{background:var(--hint);color:#10131c;border-color:var(--hint)}
 button.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button.btn:disabled{opacity:.45;cursor:not-allowed}
+.check{display:flex;justify-content:center;align-items:center;gap:10px;font-size:17px;cursor:pointer;user-select:none}
+.check input{width:22px;height:22px;accent-color:var(--hint);cursor:pointer;margin:0}
 .panel{display:none}.panel.on{display:block}
 .play{display:none}.play.on{display:block}
 .seg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
@@ -86,6 +88,7 @@ td:first-child{white-space:nowrap;font-weight:600}
       <h2>Ready to sprint?</h2>
       <p style="margin:0 0 6px;font-size:17px;max-width:60ch">You have 60 seconds to do as many shortcuts as you can. Get 5 in a row for bonus points.</p>
       <div class="actions" style="justify-content:center;margin:24px 0 8px"><button type="button" class="btn solid" id="go" style="font:700 clamp(26px,3.4vw,34px) Rubik,sans-serif;min-height:76px;padding:0 clamp(48px,8vw,96px);border-radius:18px">Start</button></div>
+      <label class="check"><input type="checkbox" id="extra"> Add additional shortcuts</label>
       <p id="bests" style="margin:14px 0 0;opacity:.85;font-size:14px"></p>
     </div>
     <div class="panel" id="results"></div>
@@ -109,7 +112,6 @@ td:first-child{white-space:nowrap;font-weight:600}
     <div class="scroll"><div id="kb" aria-label="On-screen keyboard"></div></div>
     <div class="actions play" id="ctrls">
       <button type="button" class="btn" id="hintB">Reveal answer (−3 points)</button>
-      <button type="button" class="btn" id="skipB">Skip</button>
       <button type="button" class="btn" id="endB">End round</button>
     </div>
   </section>
@@ -129,10 +131,10 @@ const DATA=[
  {t:'Select all',m:['Control'],k:'KeyA',hook:'A for All',set:'core'},
  {t:'Find a word',m:['Control'],k:'KeyF',hook:'F for Find',set:'core'},
  {t:'Print',m:['Control'],k:'KeyP',hook:'P for Print',set:'core'},
- {t:'Bold',m:['Control'],k:'KeyB',hook:'B for Bold',set:'core'},
- {t:'Italic',m:['Control'],k:'KeyI',hook:'I for Italic',set:'core'},
- {t:'Underline',m:['Control'],k:'KeyU',hook:'U for Underline',set:'core'},
- {t:'Delete a whole word',m:['Control'],k:'Backspace',hook:'Backspace, but with extra power',set:'core'}
+ {t:'Bold',m:['Control'],k:'KeyB',hook:'B for Bold',set:'core',extra:1},
+ {t:'Italic',m:['Control'],k:'KeyI',hook:'I for Italic',set:'core',extra:1},
+ {t:'Underline',m:['Control'],k:'KeyU',hook:'U for Underline',set:'core',extra:1},
+ {t:'Delete a whole word',m:['Control'],k:'Backspace',hook:'Backspace, but with extra power',set:'core',extra:1}
 ];
 const SETS={star:{n:'Starred',d:'Copy, Paste, Undo, Alt + Tab',f:x=>x.star},core:{n:'Everyday',d:'The 10 main shortcuts',f:x=>x.set=='core'},power:{n:'Power',d:'Windows key and browser tabs',f:x=>x.set=='power'},all:{n:'All 16',d:'Everything on the sheet',f:()=>1}};
 const MODS=['Control','Shift','Alt','Meta'];
@@ -155,11 +157,13 @@ const comboHTML=x=>[...x.m,x.k].map(c=>`<kbd>${lab(c)}</kbd>`).join('<span>+</sp
 const shuffle=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const store={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
-const mode='challenge',setKey='all';let st=null,hintT=0,tick=0;
+const mode='challenge',setKey='all';
+const useExtra=()=>$('extra').checked;
+const bestKey=()=>useExtra()?'ss-best-extra':'ss-best-all';let st=null,hintT=0,tick=0;
 const down=new Set();
 
 function menuUI(){
- const b=store.get('ss-best-all');$('bests').textContent=b?`Your best score on this computer: ${b}`:'';
+ const b=store.get(bestKey());$('bests').textContent=b?`Your best score on this computer: ${b}`:'';
 }
 function view(which){
  $('menu').classList.toggle('on',which=='menu');$('results').classList.toggle('on',which=='results');
@@ -167,7 +171,7 @@ function view(which){
  $('hintB').style.display='';
 }
 function start(){
- const pool=DATA.filter(SETS[setKey].f);
+ const pool=DATA.filter(SETS[setKey].f).filter(x=>useExtra()||!x.extra);
  st={pool,queue:shuffle(pool),i:0,score:0,streak:0,best:0,clean:0,done:0,miss:new Map(),sel:new Set(),lock:false,end:Date.now()+60000};
  view('play');$('lblLeft').textContent=mode=='learn'?'Left':'Seconds';
  clearInterval(tick);
@@ -210,16 +214,11 @@ function judge(sel){
   if(mode=='learn')hint();
  }
 }
-function skip(){
- if(!st||st.lock)return;const x=cur();st.miss.set(x.t,x);st.streak=0;st.done++;st.lock=true;hud();
- $('combo').classList.remove('hidden');$('msg').textContent='Skipped. Here it is.';paint('hint',new Set([...x.m,x.k]));
- setTimeout(()=>{if(!st)return;st.i++;show()},mode=='challenge'?700:1400);
-}
 function finish(){
  if(!st)return;clearInterval(tick);clearTimeout(hintT);
  const s=st;st=null;paint('hint',new Set());paint('sel',new Set());
  const acc=s.done?Math.round(s.clean/s.done*100):0;let rec='';
- if(mode=='challenge'){const k='ss-best-'+setKey,b=store.get(k);if(s.score>b){store.set(k,s.score);rec=' New best!'}}
+ if(mode=='challenge'){const k=bestKey(),b=store.get(k);if(s.score>b){store.set(k,s.score);rec=' New best!'}}
  const miss=[...s.miss.values()];
  $('results').innerHTML=`<h2>${mode=='challenge'?'Time!':'Round complete'}${rec}</h2>
   <div class="res"><div>Score<b>${s.score}</b></div><div>First-try accuracy<b>${acc}%</b></div><div>Best streak<b>${s.best}</b></div><div>Answered<b>${s.done}</b></div></div>
@@ -249,8 +248,8 @@ $('kb').addEventListener('click',e=>{
 });
 $('go').onclick=e=>{e.currentTarget.blur();start()};
 $('hintB').onclick=e=>{e.currentTarget.blur();if(st&&!st.lock)hint()};
-$('skipB').onclick=e=>{e.currentTarget.blur();skip()};
 $('endB').onclick=e=>{e.currentTarget.blur();finish()};
+$('extra').onchange=e=>{e.currentTarget.blur();menuUI()};
 menuUI();
 }
 </script>
