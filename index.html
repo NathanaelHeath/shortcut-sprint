@@ -55,6 +55,7 @@ button.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-
 button.btn.solid{background:var(--hint);color:#10131c;border-color:var(--hint)}
 button.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button.btn:disabled{opacity:.45;cursor:not-allowed}
+#results .check{justify-content:flex-start;margin-top:18px}
 .check{display:flex;justify-content:center;align-items:center;gap:10px;font-size:17px;cursor:pointer;user-select:none}
 .check input{width:22px;height:22px;accent-color:var(--hint);cursor:pointer;margin:0}
 .panel{display:none}.panel.on{display:block}
@@ -88,7 +89,7 @@ td:first-child{white-space:nowrap;font-weight:600}
       <h2>Ready to sprint?</h2>
       <p style="margin:0 0 6px;font-size:17px;max-width:60ch">You have 60 seconds to do as many shortcuts as you can. Get 5 in a row for bonus points.</p>
       <div class="actions" style="justify-content:center;margin:24px 0 8px"><button type="button" class="btn solid" id="go" style="font:700 clamp(26px,3.4vw,34px) Rubik,sans-serif;min-height:76px;padding:0 clamp(48px,8vw,96px);border-radius:18px">Start</button></div>
-      <label class="check"><input type="checkbox" id="extra"> Add additional shortcuts</label>
+      <label class="check" id="extraLbl"><input type="checkbox" id="extra"> Add additional shortcuts</label>
       <p id="bests" style="margin:14px 0 0;opacity:.85;font-size:14px"></p>
     </div>
     <div class="panel" id="results"></div>
@@ -219,11 +220,12 @@ function finish(){
  const s=st;st=null;paint('hint',new Set());paint('sel',new Set());
  const acc=s.done?Math.round(s.clean/s.done*100):0;let rec='';
  if(mode=='challenge'){const k=bestKey(),b=store.get(k);if(s.score>b){store.set(k,s.score);rec=' New best!'}}
- const miss=[...s.miss.values()];
+ const miss=[...s.miss.values()],lbl=$('extraLbl');
  $('results').innerHTML=`<h2>${mode=='challenge'?'Time!':'Round complete'}${rec}</h2>
   <div class="res"><div>Score<b>${s.score}</b></div><div>First-try accuracy<b>${acc}%</b></div><div>Best streak<b>${s.best}</b></div><div>Answered<b>${s.done}</b></div></div>
   ${miss.length?`<h3>Practise these</h3><table><tbody>${miss.map(x=>`<tr><td>${[...x.m,x.k].map(lab).join(' + ')}</td><td>${x.t}</td><td>${x.hook}</td></tr>`).join('')}</tbody></table>`:'<p>No mistakes. Nice work!</p>'}
   <div class="actions"><button type="button" class="btn solid" id="again">Play again</button></div>`;
+ $('results').querySelector('.actions').before(lbl);
  view('results');$('again').onclick=start;
 }
 
