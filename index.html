@@ -55,7 +55,11 @@ button.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-
 button.btn.solid{background:var(--hint);color:#10131c;border-color:var(--hint)}
 button.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button.btn:disabled{opacity:.45;cursor:not-allowed}
-#results .check{justify-content:flex-start;margin-top:18px}
+#results .check,#study .check{justify-content:flex-start;margin-top:18px}
+#study table{margin-top:14px}
+#study td kbd{font:600 14px Rubik,sans-serif;background:var(--cap);color:var(--capInk);border-radius:7px;padding:2px 9px;box-shadow:0 3px 0 var(--capBase)}
+#study td.k{white-space:nowrap}
+#study td.k span{margin:0 4px;font-weight:700}
 .check{display:flex;justify-content:center;align-items:center;gap:10px;font-size:17px;cursor:pointer;user-select:none}
 .check input{width:22px;height:22px;accent-color:var(--hint);cursor:pointer;margin:0}
 .panel{display:none}.panel.on{display:block}
@@ -89,10 +93,18 @@ td:first-child{white-space:nowrap;font-weight:600}
       <h2>Ready to sprint?</h2>
       <p style="margin:0 0 6px;font-size:17px;max-width:60ch">You have 60 seconds to do as many shortcuts as you can. Get 5 in a row for bonus points.</p>
       <div class="actions" style="justify-content:center;margin:24px 0 8px"><button type="button" class="btn solid" id="go" style="font:700 clamp(26px,3.4vw,34px) Rubik,sans-serif;min-height:76px;padding:0 clamp(48px,8vw,96px);border-radius:18px">Start</button></div>
-      <label class="check" id="extraLbl"><input type="checkbox" id="extra"> Add additional shortcuts</label>
+      <div class="slot"><label class="check" id="extraLbl"><input type="checkbox" id="extra"> Add additional shortcuts</label></div>
+      <div class="actions" style="justify-content:center;margin-top:14px"><button type="button" class="btn" id="studyB">Study the shortcuts first</button></div>
       <p id="bests" style="margin:14px 0 0;opacity:.85;font-size:14px"></p>
     </div>
     <div class="panel" id="results"></div>
+    <div class="panel" id="study">
+      <h2>Study the shortcuts</h2>
+      <p style="margin:0;font-size:17px;max-width:60ch">Learn these before you sprint. The memory hooks help them stick.</p>
+      <div class="slot"></div>
+      <table><thead><tr><th>Keys</th><th>Job</th><th>Memory hook</th></tr></thead><tbody id="studyList"></tbody></table>
+      <div class="actions"><button type="button" class="btn solid" id="studyGo">Start</button><button type="button" class="btn" id="studyBack">Back</button></div>
+    </div>
     <div class="play" id="play">
       <div class="top">
         <div>
@@ -159,7 +171,10 @@ const shuffle=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(Math.r
 const store={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
 const mode='challenge',setKey='all';
-const useExtra=()=>$('extra').checked;
+const useExtra=()=>$('extra').checked,extraLbl=$('extraLbl');
+let back='menu';
+function studyUI(){$('studyList').innerHTML=DATA.filter(x=>useExtra()||!x.extra).map(x=>`<tr><td class="k">${[...x.m,x.k].map(c=>`<kbd>${lab(c)}</kbd>`).join('<span>+</span>')}</td><td>${x.t}</td><td>${x.hook}</td></tr>`).join('')}
+function study(from){back=from;view('study')}
 const bestKey=()=>useExtra()?'ss-best-extra':'ss-best-all';let st=null,hintT=0,tick=0;
 const down=new Set();
 
@@ -167,7 +182,9 @@ function menuUI(){
  const b=store.get(bestKey());$('bests').textContent=b?`Your best score on this computer: ${b}`:'';
 }
 function view(which){
- $('menu').classList.toggle('on',which=='menu');$('results').classList.toggle('on',which=='results');
+ ['menu','results','study'].forEach(p=>$(p).classList.toggle('on',which==p));
+ const slot=$(which)&&$(which).querySelector('.slot');if(slot)slot.append(extraLbl);
+ if(which=='study')studyUI();
  $('play').classList.toggle('on',which=='play');$('ctrls').classList.toggle('on',which=='play');
  $('hintB').style.display='';
 }
@@ -220,13 +237,13 @@ function finish(){
  const s=st;st=null;paint('hint',new Set());paint('sel',new Set());
  const acc=s.done?Math.round(s.clean/s.done*100):0;let rec='';
  if(mode=='challenge'){const k=bestKey(),b=store.get(k);if(s.score>b){store.set(k,s.score);rec=' New best!'}}
- const miss=[...s.miss.values()],lbl=$('extraLbl');
+ const miss=[...s.miss.values()];
  $('results').innerHTML=`<h2>${mode=='challenge'?'Time!':'Round complete'}${rec}</h2>
   <div class="res"><div>Score<b>${s.score}</b></div><div>First-try accuracy<b>${acc}%</b></div><div>Best streak<b>${s.best}</b></div><div>Answered<b>${s.done}</b></div></div>
   ${miss.length?`<h3>Practise these</h3><table><tbody>${miss.map(x=>`<tr><td>${[...x.m,x.k].map(lab).join(' + ')}</td><td>${x.t}</td><td>${x.hook}</td></tr>`).join('')}</tbody></table>`:'<p>No mistakes. Nice work!</p>'}
-  <div class="actions"><button type="button" class="btn solid" id="again">Play again</button></div>`;
- $('results').querySelector('.actions').before(lbl);
- view('results');$('again').onclick=start;
+  <div class="slot"></div>
+  <div class="actions"><button type="button" class="btn solid" id="again">Play again</button><button type="button" class="btn" id="studyR">Study the shortcuts</button></div>`;
+ view('results');$('again').onclick=start;$('studyR').onclick=()=>study('results');
 }
 
 document.addEventListener('keydown',e=>{
@@ -251,7 +268,10 @@ $('kb').addEventListener('click',e=>{
 $('go').onclick=e=>{e.currentTarget.blur();start()};
 $('hintB').onclick=e=>{e.currentTarget.blur();if(st&&!st.lock)hint()};
 $('endB').onclick=e=>{e.currentTarget.blur();finish()};
-$('extra').onchange=e=>{e.currentTarget.blur();menuUI()};
+$('extra').onchange=e=>{e.currentTarget.blur();menuUI();if($('study').classList.contains('on'))studyUI()};
+$('studyB').onclick=()=>study('menu');
+$('studyGo').onclick=e=>{e.currentTarget.blur();start()};
+$('studyBack').onclick=()=>view(back);
 menuUI();
 }
 </script>
