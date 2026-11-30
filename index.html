@@ -132,20 +132,16 @@ const DATA=[
  {t:'Bold',m:['Control'],k:'KeyB',hook:'B for Bold',set:'core'},
  {t:'Italic',m:['Control'],k:'KeyI',hook:'I for Italic',set:'core'},
  {t:'Underline',m:['Control'],k:'KeyU',hook:'U for Underline',set:'core'},
- {t:'Delete a whole word',m:['Control'],k:'Backspace',hook:'Backspace, but with extra power',set:'core'},
- {t:'Open a file',m:['Control'],k:'KeyO',hook:'O for Open',set:'core'},
- {t:'Zoom in',m:['Control'],k:'Equal',hook:'+ adds more zoom',set:'core'},
- {t:'Zoom out',m:['Control'],k:'Minus',hook:'− takes zoom away',set:'core'},
- {t:'Reset the zoom',m:['Control'],k:'Digit0',hook:'0 takes you back to normal',set:'core'}
+ {t:'Delete a whole word',m:['Control'],k:'Backspace',hook:'Backspace, but with extra power',set:'core'}
 ];
 const SETS={star:{n:'Starred',d:'Copy, Paste, Undo, Alt + Tab',f:x=>x.star},core:{n:'Everyday',d:'The 10 main shortcuts',f:x=>x.set=='core'},power:{n:'Power',d:'Windows key and browser tabs',f:x=>x.set=='power'},all:{n:'All 16',d:'Everything on the sheet',f:()=>1}};
 const MODS=['Control','Shift','Alt','Meta'];
-const LAB={Control:'Ctrl',Shift:'Shift',Alt:'Alt',Meta:'⊞ Win',Tab:'Tab',Equal:'+',Minus:'−'};
+const LAB={Control:'Ctrl',Shift:'Shift',Alt:'Alt',Meta:'⊞ Win',Tab:'Tab'};
 const lab=c=>LAB[c]||c.replace(/^Key|^Digit/,'');
 const L=s=>s.split('').map(x=>[x,'Key'+x,1]);
 const R=[
  [['Esc','Escape',1],...Array.from({length:12},(_,i)=>['F'+(i+1),'F'+(i+1),1]),['Home','Home',1],['End','End',1],['Del','Delete',1]],
- [['`','Backquote',1],...'1234567890'.split('').map(x=>[x,'Digit'+x,1]),['-','Minus',1],['+ =','Equal',1],['Backspace','Backspace',2]],
+ [['`','Backquote',1],...'1234567890'.split('').map(x=>[x,'Digit'+x,1]),['-','Minus',1],['=','Equal',1],['Backspace','Backspace',2]],
  [['Tab','Tab',1.5],...L('QWERTYUIOP'),['[','BracketLeft',1],[']','BracketRight',1],['\\','Backslash',1.5]],
  [['Caps','CapsLock',1.75],...L('ASDFGHJKL'),[';','Semicolon',1],["'",'Quote',1],['Enter','Enter',2.25]],
  [['Shift','Shift',2.25],...L('ZXCVBNM'),[',','Comma',1],['.','Period',1],['/','Slash',1],['Shift','Shift',2.75]],
@@ -154,8 +150,7 @@ const R=[
 $('kb').innerHTML=R.map((r,i)=>`<div class="row${i?'':' fn'}">${r.map(([l,c,w])=>`<button type="button" class="key" data-c="${c}" style="flex:${w} 1 0" tabindex="-1">${l}</button>`).join('')}</div>`).join('');
 const keys=[...document.querySelectorAll('.key')];
 const paint=(cls,set)=>keys.forEach(k=>k.classList.toggle(cls,set.has(k.dataset.c)));
-const NUMPAD={NumpadAdd:'Equal',NumpadSubtract:'Minus',Numpad0:'Digit0'};
-const norm=c=>{const m=c.match(/^(Control|Shift|Alt|Meta|OS)(Left|Right)$/);return m?(m[1]=='OS'?'Meta':m[1]):NUMPAD[c]||c};
+const norm=c=>{const m=c.match(/^(Control|Shift|Alt|Meta|OS)(Left|Right)$/);return m?(m[1]=='OS'?'Meta':m[1]):c};
 const comboHTML=x=>[...x.m,x.k].map(c=>`<kbd>${lab(c)}</kbd>`).join('<span>+</span>');
 const shuffle=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const store={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
@@ -240,7 +235,7 @@ document.addEventListener('keydown',e=>{
  if(MODS.includes(c))return;
  const x=cur();
  if(x.tap){$('msg').textContent='Tap this one on the keyboard below. Pressing it for real would leave the page.';return}
- const sel=new Set([c]);if(e.ctrlKey||e.metaKey)sel.add('Control');if(e.shiftKey&&c!='Equal')sel.add('Shift');if(e.altKey)sel.add('Alt');
+ const sel=new Set([c]);if(e.ctrlKey||e.metaKey)sel.add('Control');if(e.shiftKey)sel.add('Shift');if(e.altKey)sel.add('Alt');
  judge(sel);
 });
 document.addEventListener('keyup',e=>{const c=norm(e.code);if(MODS.includes(c))down.clear();else down.delete(c);paint('down',down)});
