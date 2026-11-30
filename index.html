@@ -108,7 +108,7 @@ td:first-child{white-space:nowrap;font-weight:600}
     </div>
     <div class="scroll"><div id="kb" aria-label="On-screen keyboard"></div></div>
     <div class="actions play" id="ctrls">
-      <button type="button" class="btn" id="hintB">Show me</button>
+      <button type="button" class="btn" id="hintB">Reveal answer (−3 points)</button>
       <button type="button" class="btn" id="skipB">Skip</button>
       <button type="button" class="btn" id="endB">End round</button>
     </div>
@@ -128,16 +128,24 @@ const DATA=[
  {t:'Save',m:['Control'],k:'KeyS',hook:'S for Save',set:'core'},
  {t:'Select all',m:['Control'],k:'KeyA',hook:'A for All',set:'core'},
  {t:'Find a word',m:['Control'],k:'KeyF',hook:'F for Find',set:'core'},
- {t:'Print',m:['Control'],k:'KeyP',hook:'P for Print',set:'core'}
+ {t:'Print',m:['Control'],k:'KeyP',hook:'P for Print',set:'core'},
+ {t:'Bold',m:['Control'],k:'KeyB',hook:'B for Bold',set:'core'},
+ {t:'Italic',m:['Control'],k:'KeyI',hook:'I for Italic',set:'core'},
+ {t:'Underline',m:['Control'],k:'KeyU',hook:'U for Underline',set:'core'},
+ {t:'Delete a whole word',m:['Control'],k:'Backspace',hook:'Backspace, but with extra power',set:'core'},
+ {t:'Open a file',m:['Control'],k:'KeyO',hook:'O for Open',set:'core'},
+ {t:'Zoom in',m:['Control'],k:'Equal',hook:'+ adds more zoom',set:'core'},
+ {t:'Zoom out',m:['Control'],k:'Minus',hook:'− takes zoom away',set:'core'},
+ {t:'Reset the zoom',m:['Control'],k:'Digit0',hook:'0 takes you back to normal',set:'core'}
 ];
 const SETS={star:{n:'Starred',d:'Copy, Paste, Undo, Alt + Tab',f:x=>x.star},core:{n:'Everyday',d:'The 10 main shortcuts',f:x=>x.set=='core'},power:{n:'Power',d:'Windows key and browser tabs',f:x=>x.set=='power'},all:{n:'All 16',d:'Everything on the sheet',f:()=>1}};
 const MODS=['Control','Shift','Alt','Meta'];
-const LAB={Control:'Ctrl',Shift:'Shift',Alt:'Alt',Meta:'⊞ Win',Tab:'Tab'};
+const LAB={Control:'Ctrl',Shift:'Shift',Alt:'Alt',Meta:'⊞ Win',Tab:'Tab',Equal:'+',Minus:'−'};
 const lab=c=>LAB[c]||c.replace(/^Key|^Digit/,'');
 const L=s=>s.split('').map(x=>[x,'Key'+x,1]);
 const R=[
  [['Esc','Escape',1],...Array.from({length:12},(_,i)=>['F'+(i+1),'F'+(i+1),1]),['Home','Home',1],['End','End',1],['Del','Delete',1]],
- [['`','Backquote',1],...'1234567890'.split('').map(x=>[x,'Digit'+x,1]),['-','Minus',1],['=','Equal',1],['Backspace','Backspace',2]],
+ [['`','Backquote',1],...'1234567890'.split('').map(x=>[x,'Digit'+x,1]),['-','Minus',1],['+ =','Equal',1],['Backspace','Backspace',2]],
  [['Tab','Tab',1.5],...L('QWERTYUIOP'),['[','BracketLeft',1],[']','BracketRight',1],['\\','Backslash',1.5]],
  [['Caps','CapsLock',1.75],...L('ASDFGHJKL'),[';','Semicolon',1],["'",'Quote',1],['Enter','Enter',2.25]],
  [['Shift','Shift',2.25],...L('ZXCVBNM'),[',','Comma',1],['.','Period',1],['/','Slash',1],['Shift','Shift',2.75]],
@@ -146,7 +154,8 @@ const R=[
 $('kb').innerHTML=R.map((r,i)=>`<div class="row${i?'':' fn'}">${r.map(([l,c,w])=>`<button type="button" class="key" data-c="${c}" style="flex:${w} 1 0" tabindex="-1">${l}</button>`).join('')}</div>`).join('');
 const keys=[...document.querySelectorAll('.key')];
 const paint=(cls,set)=>keys.forEach(k=>k.classList.toggle(cls,set.has(k.dataset.c)));
-const norm=c=>{const m=c.match(/^(Control|Shift|Alt|Meta|OS)(Left|Right)$/);return m?(m[1]=='OS'?'Meta':m[1]):c};
+const NUMPAD={NumpadAdd:'Equal',NumpadSubtract:'Minus',Numpad0:'Digit0'};
+const norm=c=>{const m=c.match(/^(Control|Shift|Alt|Meta|OS)(Left|Right)$/);return m?(m[1]=='OS'?'Meta':m[1]):NUMPAD[c]||c};
 const comboHTML=x=>[...x.m,x.k].map(c=>`<kbd>${lab(c)}</kbd>`).join('<span>+</span>');
 const shuffle=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const store={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
@@ -160,7 +169,7 @@ function menuUI(){
 function view(which){
  $('menu').classList.toggle('on',which=='menu');$('results').classList.toggle('on',which=='results');
  $('play').classList.toggle('on',which=='play');$('ctrls').classList.toggle('on',which=='play');
- $('hintB').style.display=mode=='learn'?'':'none';
+ $('hintB').style.display='';
 }
 function start(){
  const pool=DATA.filter(SETS[setKey].f);
@@ -174,7 +183,7 @@ function cur(){return st.queue[st.i]}
 function show(){
  if(mode=='learn'&&st.i>=st.queue.length)return finish();
  if(mode=='challenge'&&st.i>=st.queue.length)st.queue.push(...shuffle(st.pool));
- const x=cur();st.wrong=false;st.hinted=false;st.sel=new Set();st.lock=false;
+ const x=cur();st.wrong=false;st.hinted=false;st.sel=new Set();st.lock=false;$('hintB').disabled=false;
  $('cat').innerHTML='';
  $('task').textContent=x.t;
  $('desc').textContent=x.tap?'Build this one by tapping the keys on the keyboard below.':'Press it on your keyboard, or tap the keys below.';
@@ -185,7 +194,8 @@ function show(){
 }
 function hud(){$('score').textContent=st.score;$('streak').textContent=st.streak}
 function hint(){
- const x=cur();st.hinted=true;st.miss.set(x.t,x);
+ const x=cur();if(st.hinted)return;st.hinted=true;st.streak=0;st.miss.set(x.t,x);$('hintB').disabled=true;
+ if(mode=='challenge'){st.score=Math.max(0,st.score-3);hud();$('msg').textContent='Answer revealed: −3 points. Now press it to carry on.'}
  $('combo').classList.remove('hidden');$('desc').textContent='Memory hook: '+x.hook;
  paint('hint',new Set([...x.m,x.k]));
 }
@@ -230,7 +240,7 @@ document.addEventListener('keydown',e=>{
  if(MODS.includes(c))return;
  const x=cur();
  if(x.tap){$('msg').textContent='Tap this one on the keyboard below. Pressing it for real would leave the page.';return}
- const sel=new Set([c]);if(e.ctrlKey||e.metaKey)sel.add('Control');if(e.shiftKey)sel.add('Shift');if(e.altKey)sel.add('Alt');
+ const sel=new Set([c]);if(e.ctrlKey||e.metaKey)sel.add('Control');if(e.shiftKey&&c!='Equal')sel.add('Shift');if(e.altKey)sel.add('Alt');
  judge(sel);
 });
 document.addEventListener('keyup',e=>{const c=norm(e.code);if(MODS.includes(c))down.clear();else down.delete(c);paint('down',down)});
