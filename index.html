@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortcut Sprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bright, quick classroom game, clear enough for Year 7.
+   IDEA: a keyboard trainer: the prompt card sits above a real keyboard.
+   PICTURE: a full-width keyboard of white keycaps that light up when pressed or hinted.
+   COLOUR and TYPE: cobalt field, white caps, yellow hint, mint correct, coral wrong; Rubik + Inter.
+   LAYOUT: title, then the stage (prompt, HUD, keyboard), with the menu and results inside the stage. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e1a);--ink:light-dark(#10131c,#eef1ff);--mute:light-dark(#4a5068,#aab2d6);
+--field:light-dark(#2343d6,#16289a);--field2:light-dark(#1a35b3,#101e78);--cap:#ffffff;--capInk:#10131c;--capBase:light-dark(#9fb0f2,#0a1350);
+--hint:#ffd23f;--ok:#6ff0a8;--bad:#ff6b5e;--line:light-dark(#e3e6f0,#252a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:70ch}
+.stage{background:var(--field);color:#fff;border-radius:22px;padding:clamp(16px,2.6vw,32px);position:relative;transition:box-shadow .2s}
+.stage.ok{box-shadow:0 0 0 6px var(--ok)}.stage.bad{box-shadow:0 0 0 6px var(--bad)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:start;min-height:190px}
+.cat{font-size:14px;opacity:.85;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{background:rgba(255,255,255,.16);border-radius:99px;padding:2px 10px}
+.tag.tap{background:var(--hint);color:#10131c;font-weight:600}
+#task{font-size:clamp(34px,5vw,52px);margin:8px 0 6px}
+#desc{margin:0;font-size:17px;opacity:.92;min-height:1.5em}
+.combo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:14px;min-height:46px}
+.combo kbd{font:600 18px Rubik,sans-serif;background:var(--cap);color:var(--capInk);border-radius:9px;padding:6px 14px;box-shadow:0 4px 0 var(--capBase);white-space:nowrap}
+.combo span{font:700 20px Rubik,sans-serif}
+.combo.hidden{visibility:hidden}
+#msg{min-height:1.5em;margin-top:10px;font-weight:600}
+.hud{display:grid;grid-template-columns:repeat(3,auto);gap:6px 22px;text-align:right}
+.hud b{display:block;font:700 clamp(26px,3vw,36px) Rubik,sans-serif}
+.hud small{font-size:13px;opacity:.8}
+.bar{height:10px;background:rgba(255,255,255,.18);border-radius:99px;margin:16px 0 18px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--hint);border-radius:99px;transition:width .15s linear}
+.scroll{overflow-x:auto;padding-bottom:6px}
+#kb{min-width:640px;background:var(--field2);border-radius:16px;padding:12px;display:grid;gap:7px}
+.row{display:flex;gap:7px}
+.key{font:500 15px Rubik,sans-serif;height:50px;border:0;border-radius:9px;background:var(--cap);color:var(--capInk);box-shadow:0 4px 0 var(--capBase);cursor:pointer;padding:0 4px;transition:transform .06s,background .1s;touch-action:manipulation}
+.fn .key{height:34px;font-size:13px}
+.key:focus-visible{outline:3px solid var(--hint);outline-offset:2px}
+.key.hint{background:var(--hint)}
+.key.down,.key.sel{background:#cfd8ff;transform:translateY(3px);box-shadow:0 1px 0 var(--capBase)}
+.key.sel{background:var(--hint)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;cursor:pointer}
+button.btn.solid{background:var(--hint);color:#10131c;border-color:var(--hint)}
+button.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+.panel{display:none}.panel.on{display:block}
+.play{display:none}.play.on{display:block}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.seg button{font:600 15px Inter,sans-serif;min-height:44px;padding:6px 16px;border-radius:12px;border:2px solid rgba(255,255,255,.45);background:transparent;color:#fff;cursor:pointer;text-align:left}
+.seg button[aria-pressed=true]{background:#fff;color:#10131c;border-color:#fff}
+.seg small{display:block;font-weight:400;font-size:13px;opacity:.8}
+.panel h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:12px}
+.panel h3{font-size:18px;margin-top:6px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:12px 0 18px}
+.res div{background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px}
+.res b{display:block;font:700 clamp(28px,4vw,40px) Rubik,sans-serif}
+table{border-collapse:collapse;width:100%;max-width:720px;background:rgba(255,255,255,.1);border-radius:12px;overflow:hidden}
+td,th{padding:8px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.15);font-size:15px}
+td:first-child{white-space:nowrap;font-weight:600}
+.note{color:var(--mute);font-size:14px;margin-top:14px;max-width:80ch}
+#menu{text-align:center}#menu p{margin-inline:auto!important}
+@media(max-width:600px){.top{grid-template-columns:1fr}.hud{text-align:left;order:-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band wrap">
+  <h1>Shortcut Sprint</h1>
+  <p>Press the shortcut for each job on your keyboard, or tap the keys on the keyboard below.</p>
+</header>
+<main class="band wrap" style="padding-top:0">
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="panel on" id="menu">
+      <h2>Ready to sprint?</h2>
+      <p style="margin:0 0 6px;font-size:17px;max-width:60ch">You have 60 seconds to do as many shortcuts as you can. Get 5 in a row for bonus points.</p>
+      <div class="actions" style="justify-content:center;margin:24px 0 8px"><button type="button" class="btn solid" id="go" style="font:700 clamp(26px,3.4vw,34px) Rubik,sans-serif;min-height:76px;padding:0 clamp(48px,8vw,96px);border-radius:18px">Start</button></div>
+      <p id="bests" style="margin:14px 0 0;opacity:.85;font-size:14px"></p>
+    </div>
+    <div class="panel" id="results"></div>
+    <div class="play" id="play">
+      <div class="top">
+        <div>
+          <div class="cat" id="cat"></div>
+          <h2 id="task">Copy</h2>
+          <p id="desc"></p>
+          <div class="combo hidden" id="combo"></div>
+          <div id="msg"></div>
+        </div>
+        <div class="hud">
+          <div><small>Score</small><b id="score">0</b></div>
+          <div><small>Streak</small><b id="streak">0</b></div>
+          <div><small id="lblLeft">Left</small><b id="left">0</b></div>
+        </div>
+      </div>
+      <div class="bar"><i id="barI"></i></div>
+    </div>
+    <div class="scroll"><div id="kb" aria-label="On-screen keyboard"></div></div>
+    <div class="actions play" id="ctrls">
+      <button type="button" class="btn" id="hintB">Show me</button>
+      <button type="button" class="btn" id="skipB">Skip</button>
+      <button type="button" class="btn" id="endB">End round</button>
+    </div>
+  </section>
+  <p class="note">Click inside the page once before you start so it can hear your key presses.</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+// m = modifiers, k = main key code, tap = must be built on screen, star = starred on the class sheet
+const DATA=[
+ {t:'Copy',m:['Control'],k:'KeyC',hook:'C for Copy',set:'core',star:1},
+ {t:'Cut',m:['Control'],k:'KeyX',hook:'X looks like scissors',set:'core'},
+ {t:'Paste',m:['Control'],k:'KeyV',hook:'V is next to C',set:'core',star:1},
+ {t:'Undo',m:['Control'],k:'KeyZ',hook:'Z zaps your last mistake',set:'core',star:1},
+ {t:'Redo',m:['Control'],k:'KeyY',hook:'Y: "Yes, put it back!"',set:'core'},
+ {t:'Save',m:['Control'],k:'KeyS',hook:'S for Save',set:'core'},
+ {t:'Select all',m:['Control'],k:'KeyA',hook:'A for All',set:'core'},
+ {t:'Find a word',m:['Control'],k:'KeyF',hook:'F for Find',set:'core'},
+ {t:'Print',m:['Control'],k:'KeyP',hook:'P for Print',set:'core'}
+];
+const SETS={star:{n:'Starred',d:'Copy, Paste, Undo, Alt + Tab',f:x=>x.star},core:{n:'Everyday',d:'The 10 main shortcuts',f:x=>x.set=='core'},power:{n:'Power',d:'Windows key and browser tabs',f:x=>x.set=='power'},all:{n:'All 16',d:'Everything on the sheet',f:()=>1}};
+const MODS=['Control','Shift','Alt','Meta'];
+const LAB={Control:'Ctrl',Shift:'Shift',Alt:'Alt',Meta:'⊞ Win',Tab:'Tab'};
+const lab=c=>LAB[c]||c.replace(/^Key|^Digit/,'');
+const L=s=>s.split('').map(x=>[x,'Key'+x,1]);
+const R=[
+ [['Esc','Escape',1],...Array.from({length:12},(_,i)=>['F'+(i+1),'F'+(i+1),1]),['Home','Home',1],['End','End',1],['Del','Delete',1]],
+ [['`','Backquote',1],...'1234567890'.split('').map(x=>[x,'Digit'+x,1]),['-','Minus',1],['=','Equal',1],['Backspace','Backspace',2]],
+ [['Tab','Tab',1.5],...L('QWERTYUIOP'),['[','BracketLeft',1],[']','BracketRight',1],['\\','Backslash',1.5]],
+ [['Caps','CapsLock',1.75],...L('ASDFGHJKL'),[';','Semicolon',1],["'",'Quote',1],['Enter','Enter',2.25]],
+ [['Shift','Shift',2.25],...L('ZXCVBNM'),[',','Comma',1],['.','Period',1],['/','Slash',1],['Shift','Shift',2.75]],
+ [['Ctrl','Control',1.5],['⊞ Win','Meta',1.25],['Alt','Alt',1.25],['Space','Space',4.5],['Alt','Alt',1.25],['Ctrl','Control',1.25],['←','ArrowLeft',1],['↑','ArrowUp',1],['↓','ArrowDown',1],['→','ArrowRight',1]]
+];
+$('kb').innerHTML=R.map((r,i)=>`<div class="row${i?'':' fn'}">${r.map(([l,c,w])=>`<button type="button" class="key" data-c="${c}" style="flex:${w} 1 0" tabindex="-1">${l}</button>`).join('')}</div>`).join('');
+const keys=[...document.querySelectorAll('.key')];
+const paint=(cls,set)=>keys.forEach(k=>k.classList.toggle(cls,set.has(k.dataset.c)));
+const norm=c=>{const m=c.match(/^(Control|Shift|Alt|Meta|OS)(Left|Right)$/);return m?(m[1]=='OS'?'Meta':m[1]):c};
+const comboHTML=x=>[...x.m,x.k].map(c=>`<kbd>${lab(c)}</kbd>`).join('<span>+</span>');
+const shuffle=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get:k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+const mode='challenge',setKey='all';let st=null,hintT=0,tick=0;
+const down=new Set();
+
+function menuUI(){
+ const b=store.get('ss-best-all');$('bests').textContent=b?`Your best score on this computer: ${b}`:'';
+}
+function view(which){
+ $('menu').classList.toggle('on',which=='menu');$('results').classList.toggle('on',which=='results');
+ $('play').classList.toggle('on',which=='play');$('ctrls').classList.toggle('on',which=='play');
+ $('hintB').style.display=mode=='learn'?'':'none';
+}
+function start(){
+ const pool=DATA.filter(SETS[setKey].f);
+ st={pool,queue:shuffle(pool),i:0,score:0,streak:0,best:0,clean:0,done:0,miss:new Map(),sel:new Set(),lock:false,end:Date.now()+60000};
+ view('play');$('lblLeft').textContent=mode=='learn'?'Left':'Seconds';
+ clearInterval(tick);
+ if(mode=='challenge')tick=setInterval(()=>{const s=Math.max(0,(st.end-Date.now())/1000);$('left').textContent=Math.ceil(s);$('barI').style.width=(s/60*100)+'%';if(s<=0)finish()},100);
+ show();
+}
+function cur(){return st.queue[st.i]}
+function show(){
+ if(mode=='learn'&&st.i>=st.queue.length)return finish();
+ if(mode=='challenge'&&st.i>=st.queue.length)st.queue.push(...shuffle(st.pool));
+ const x=cur();st.wrong=false;st.hinted=false;st.sel=new Set();st.lock=false;
+ $('cat').innerHTML='';
+ $('task').textContent=x.t;
+ $('desc').textContent=x.tap?'Build this one by tapping the keys on the keyboard below.':'Press it on your keyboard, or tap the keys below.';
+ $('combo').innerHTML=comboHTML(x);$('combo').classList.add('hidden');$('msg').textContent='';
+ paint('hint',new Set());paint('sel',st.sel);
+ if(mode=='learn'){$('left').textContent=st.queue.length-st.i;$('barI').style.width=(st.i/st.queue.length*100)+'%';clearTimeout(hintT);hintT=setTimeout(()=>{if(st&&!st.lock&&cur()===x)$('desc').textContent='Memory hook: '+x.hook},4000)}
+ hud();
+}
+function hud(){$('score').textContent=st.score;$('streak').textContent=st.streak}
+function hint(){
+ const x=cur();st.hinted=true;st.miss.set(x.t,x);
+ $('combo').classList.remove('hidden');$('desc').textContent='Memory hook: '+x.hook;
+ paint('hint',new Set([...x.m,x.k]));
+}
+function flash(c){const s=$('stage');s.classList.remove('ok','bad');void s.offsetWidth;s.classList.add(c);setTimeout(()=>s.classList.remove(c),450)}
+function judge(sel){
+ const x=cur(),want=new Set([...x.m,x.k]);
+ const ok=sel.size==want.size&&[...want].every(c=>sel.has(c));
+ if(ok){
+  st.lock=true;clearTimeout(hintT);st.done++;
+  if(!st.wrong&&!st.hinted){st.clean++;st.streak++;st.score+=mode=='challenge'?1+Math.floor((st.streak-1)/5):1}else st.streak=0;
+  st.best=Math.max(st.best,st.streak);hud();flash('ok');
+  $('combo').classList.remove('hidden');$('msg').textContent=st.streak>=5&&st.streak%5==0?`${st.streak} in a row!`:'Correct!';
+  paint('hint',want);setTimeout(()=>{if(!st)return;st.i++;show()},mode=='challenge'?450:800);
+ }else{
+  st.wrong=true;st.streak=0;st.miss.set(x.t,x);hud();flash('bad');
+  $('msg').textContent='Not quite, you pressed '+[...sel].sort((a,b)=>MODS.indexOf(b)-MODS.indexOf(a)).map(lab).join(' + ');
+  if(mode=='learn')hint();
+ }
+}
+function skip(){
+ if(!st||st.lock)return;const x=cur();st.miss.set(x.t,x);st.streak=0;st.done++;st.lock=true;hud();
+ $('combo').classList.remove('hidden');$('msg').textContent='Skipped. Here it is.';paint('hint',new Set([...x.m,x.k]));
+ setTimeout(()=>{if(!st)return;st.i++;show()},mode=='challenge'?700:1400);
+}
+function finish(){
+ if(!st)return;clearInterval(tick);clearTimeout(hintT);
+ const s=st;st=null;paint('hint',new Set());paint('sel',new Set());
+ const acc=s.done?Math.round(s.clean/s.done*100):0;let rec='';
+ if(mode=='challenge'){const k='ss-best-'+setKey,b=store.get(k);if(s.score>b){store.set(k,s.score);rec=' New best!'}}
+ const miss=[...s.miss.values()];
+ $('results').innerHTML=`<h2>${mode=='challenge'?'Time!':'Round complete'}${rec}</h2>
+  <div class="res"><div>Score<b>${s.score}</b></div><div>First-try accuracy<b>${acc}%</b></div><div>Best streak<b>${s.best}</b></div><div>Answered<b>${s.done}</b></div></div>
+  ${miss.length?`<h3>Practise these</h3><table><tbody>${miss.map(x=>`<tr><td>${[...x.m,x.k].map(lab).join(' + ')}</td><td>${x.t}</td><td>${x.hook}</td></tr>`).join('')}</tbody></table>`:'<p>No mistakes. Nice work!</p>'}
+  <div class="actions"><button type="button" class="btn solid" id="again">Play again</button></div>`;
+ view('results');$('again').onclick=start;
+}
+
+document.addEventListener('keydown',e=>{
+ const c=norm(e.code);down.add(c);paint('down',down);
+ if(!st||st.lock)return;
+ e.preventDefault();
+ if(MODS.includes(c))return;
+ const x=cur();
+ if(x.tap){$('msg').textContent='Tap this one on the keyboard below. Pressing it for real would leave the page.';return}
+ const sel=new Set([c]);if(e.ctrlKey||e.metaKey)sel.add('Control');if(e.shiftKey)sel.add('Shift');if(e.altKey)sel.add('Alt');
+ judge(sel);
+});
+document.addEventListener('keyup',e=>{const c=norm(e.code);if(MODS.includes(c))down.clear();else down.delete(c);paint('down',down)});
+window.addEventListener('blur',()=>{down.clear();paint('down',down)});
+$('kb').addEventListener('click',e=>{
+ const k=e.target.closest('.key');if(!k)return;k.blur();
+ if(!st||st.lock)return;
+ const c=k.dataset.c;st.sel.has(c)?st.sel.delete(c):st.sel.add(c);paint('sel',st.sel);
+ const x=cur();
+ if(st.sel.size>=x.m.length+1){const s=st.sel;st.sel=new Set();setTimeout(()=>paint('sel',st?st.sel:new Set()),250);judge(s)}
+});
+$('go').onclick=e=>{e.currentTarget.blur();start()};
+$('hintB').onclick=e=>{e.currentTarget.blur();if(st&&!st.lock)hint()};
+$('skipB').onclick=e=>{e.currentTarget.blur();skip()};
+$('endB').onclick=e=>{e.currentTarget.blur();finish()};
+menuUI();
+}
+</script>
+</body>
+</html>
